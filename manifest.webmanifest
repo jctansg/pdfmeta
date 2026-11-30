@@ -1,0 +1,18 @@
+{
+  "name": "PDF Metadata Inspector",
+  "short_name": "PDF Meta",
+  "description": "Inspect PDF document properties, XMP metadata, page geometry and file integrity. Everything runs locally in your browser — no uploads.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f3ec",
+  "theme_color": "#d9482b",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
