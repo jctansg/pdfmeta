@@ -46,6 +46,11 @@ applyStaticI18n();
      Grab every element we need once, up front — easier to read than
      calling getElementById over and over later.
      ============================================================ */
+  /**
+   * Look up a DOM element by id (shorthand for document.getElementById).
+   * @param {string} id - element id
+   * @returns {HTMLElement|null} the element, or null if not found
+   */
   var byId = function (id) { return document.getElementById(id); };
   var root = document.documentElement;
 
@@ -70,21 +75,33 @@ applyStaticI18n();
 
   // Map of characters that are special in HTML → their safe escaped versions.
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-  // Escape user-controlled text before putting it into HTML, so a filename
-  // or metadata value containing < or " can't inject markup into the page.
+  /**
+   * Escape user-controlled text before putting it into HTML, so a filename
+   * or metadata value containing < or " can't inject markup into the page.
+   * @param {*} value - any value; null/undefined become ""
+   * @returns {string} HTML-safe string
+   */
   function esc(value) {
     return String(value === undefined || value === null ? "" : value).replace(/[&<>"']/g, function (c) {
       return ESC[c];
     });
   }
 
-  // Return a promise that resolves after `ms` milliseconds — used to let the
-  // loading screen paint between steps so it doesn't freeze on one message.
+  /**
+   * Return a promise that resolves after `ms` milliseconds — used to let the
+   * loading screen paint between steps so it doesn't freeze on one message.
+   * @param {number} [ms] - delay in milliseconds (default 30)
+   * @returns {Promise<void>} resolves after the delay
+   */
   function tick(ms) {
     return new Promise(function (resolve) { setTimeout(resolve, ms || 30); });
   }
 
-  // Turn a byte count into a friendly "1.4 MB" / "850 KB" string.
+  /**
+   * Turn a byte count into a friendly "1.4 MB" / "850 KB" string.
+   * @param {number} n - byte count
+   * @returns {string} formatted size, or "" for null/undefined
+   */
   function fmtBytes(n) {
     if (!n && n !== 0) return "";
     if (n < 1024) return n + " B";
@@ -94,7 +111,11 @@ applyStaticI18n();
     return n.toFixed(n >= 100 ? 0 : 1) + " " + units[i];
   }
 
-  // Format a millisecond timestamp as a localized date+time string.
+  /**
+   * Format a millisecond timestamp as a localized date+time string.
+   * @param {number} ts - epoch milliseconds
+   * @returns {string} localized date string, or "—" on failure
+   */
   function fmtDate(ts) {
     try {
       return new Date(ts).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -103,9 +124,13 @@ applyStaticI18n();
     }
   }
 
-  /* PDF dates look like "D:20240301101200+02'00'" — a compact format with an
-     optional timezone offset. This function parses that (and plain ISO dates
-     from XMP) and returns a human-readable local time string. */
+  /**
+   * Parse a PDF date string and return a human-readable local time string.
+   * Handles the PDF "D:20240301101200+02'00'" format (with optional timezone
+   * offset) and plain ISO dates from XMP packets.
+   * @param {string} raw - raw date string from Info dict or XMP
+   * @returns {string} localized date+time, the input if unparseable, "" if empty
+   */
   function fmtPdfDate(raw) {
     if (!raw) return "";
     var s = String(raw).trim();
@@ -138,7 +163,11 @@ applyStaticI18n();
     }
   }
 
-  // Show a small notification that disappears after ~2 seconds.
+  /**
+   * Show a small notification that disappears after ~2 seconds.
+   * @param {string} message - text to display
+   * Side effect: shows #toast and schedules its hiding; cancels any pending toast.
+   */
   function toast(message) {
     toastMsgEl.textContent = message;
     toastEl.classList.add("show");
@@ -152,7 +181,10 @@ applyStaticI18n();
      doesn't flash the wrong colors). Here we just handle the toggle button.
      ============================================================ */
   var themeBtn = byId("themeToggle");
-  // Update the button's label/tooltip to describe what clicking will do.
+  /**
+   * Update the theme button's label/tooltip to describe what clicking will do.
+   * Side effect: writes aria-label/title attributes from the current theme.
+   */
   function syncTheme() {
     var dark = root.dataset.theme !== "light";
     var label = dark ? t("theme.toLight") : t("theme.toDark");
@@ -173,6 +205,11 @@ applyStaticI18n();
      The page has four "screens" — hero (upload), loading, error, report —
      and only one is visible at a time. showView() toggles them.
      ============================================================ */
+  /**
+   * Switch which of the four page views (hero/loading/error/report) is visible.
+   * @param {string} name - view id: "hero" | "loading" | "error" | "report"
+   * Side effects: toggles `hidden` on each view element; scrolls to top unless "report".
+   */
   function showView(name) {
     hero.hidden = name !== "hero";
     loadingEl.hidden = name !== "loading";
@@ -183,20 +220,31 @@ applyStaticI18n();
     }
   }
 
-  // Update the title/subtitle shown on the loading screen.
+  /**
+   * Update the title/subtitle shown on the loading screen.
+   * @param {string} title - heading text
+   * @param {string} sub - subtitle text
+   */
   function setStatus(title, sub) {
     byId("loadTitle").textContent = title;
     byId("loadSub").textContent = sub;
   }
 
-  // Switch to the error screen with a title and message.
+  /**
+   * Switch to the error screen with a title and message.
+   * @param {string} message - error body text
+   * @param {string} [title] - heading; defaults to the generic error title
+   */
   function showError(message, title) {
     byId("errTitle").textContent = title || t("err.title");
     byId("errMsg").textContent = message;
     showView("error");
   }
 
-  // Go back to the upload screen and clear all state.
+  /**
+   * Go back to the upload screen and clear all state (report, busy flag,
+   * rendered panels, search box, file input).
+   */
   function resetView() {
     lastReport = null;
     busy = false;
@@ -238,8 +286,12 @@ applyStaticI18n();
     closePassword(null);
   });
 
-  // Finish the password request: resolve the pending Promise with the
-  // password (or null if the user cancelled), then close the dialog.
+  /**
+   * Finish the password request: resolve the pending Promise with the
+   * password (or null if the user cancelled), then close the dialog.
+   * @param {string|null} value - password to hand to PDF.js, or null to cancel
+   * Side effect: closes #pwDialog and clears pwResolve.
+   */
   function closePassword(value) {
     if (pwResolve) {
       var resolve = pwResolve;
@@ -249,9 +301,13 @@ applyStaticI18n();
     }
   }
 
-  // Show the password dialog and return a Promise that resolves with the
-  // password the user types (or null on cancel). `incorrect` shows the
-  // "wrong password" message for retry attempts.
+  /**
+   * Show the password dialog and return a Promise that resolves with the
+   * password the user types (or null on cancel).
+   * @param {boolean} incorrect - true to show the "wrong password" message for retries
+   * @returns {Promise<string|null>} resolves on submit/cancel
+   * Side effects: stores resolve in pwResolve, resets the input, focuses it.
+   */
   function askPassword(incorrect) {
     return new Promise(function (resolve) {
       pwResolve = resolve;
@@ -270,7 +326,13 @@ applyStaticI18n();
      XMP is XML-based metadata. Rather than depend on namespaces, we walk
      every XML element and collect the ones that have text content.
      ============================================================ */
-  // Turn an XMP XML string into a flat list of {name, value} pairs.
+  /**
+   * Turn an XMP XML string into a flat, de-duplicated list of {name, value}
+   * pairs. Walks every element: leaf elements become pairs, <li> containers
+   * are joined with ", ". Returns [] on malformed XML.
+   * @param {string} xmlText - raw XMP packet XML
+   * @returns {Array<{name: string, value: string}>}
+   */
   function xmpElements(xmlText) {
     var out = [];
     try {
@@ -321,8 +383,12 @@ applyStaticI18n();
     });
   }
 
-  // Pretty-print the raw XMP XML by re-serializing it with newlines
-  // between tags, for the "Raw XMP packet" disclosure.
+  /**
+   * Pretty-print the raw XMP XML by re-serializing it with newlines
+   * between tags, for the "Raw XMP packet" disclosure.
+   * @param {string} xmlText - raw XMP packet XML
+   * @returns {string} formatted XML; the input unchanged on parse failure
+   */
   function prettyXml(xmlText) {
     try {
       var doc = new DOMParser().parseFromString(xmlText, "application/xml");
@@ -333,8 +399,12 @@ applyStaticI18n();
     }
   }
 
-  /* pdf.js exposes XMP as a Metadata object (getRaw) or, in some builds, raw bytes. */
-  // Normalize however pdf.js hands us the XMP packet into a plain string.
+  /**
+   * Normalize however pdf.js hands us the XMP packet (Metadata object,
+   * Uint8Array, or ArrayBuffer view) into a plain string.
+   * @param {*} meta - value of meta.metadata from pdf.js getMetadata()
+   * @returns {string} decoded XMP XML, or "" if unavailable
+   */
   function readMetadata(meta) {
     if (!meta) return "";
     try {
@@ -351,14 +421,19 @@ applyStaticI18n();
     return "";
   }
 
-  /* pdf.js adds flags to the info object that are not document Info entries. */
-  // These keys are computed by pdf.js, not real PDF metadata — filter them out.
+  // pdf.js adds flags to the info object that are not document Info entries —
+  // these keys are computed by pdf.js, not real PDF metadata.
   var SYNTHETIC_INFO = [
     "PDFFormatVersion", "EncryptFilterName", "IsLinearized",
     "IsAcroFormPresent", "IsXFAPresent", "IsCollectionPresent", "IsSignaturesPresent"
   ];
-  // Copy only the real document-info entries (non-empty, non-synthetic) into a
-  // fresh object, so the report shows genuine PDF metadata.
+
+  /**
+   * Copy only the real document-info entries (non-empty, non-synthetic) into a
+   * fresh object, so the report shows genuine PDF metadata.
+   * @param {Object} info - raw info dictionary from pdf.js getMetadata()
+   * @returns {Object} filtered {key: value} map
+   */
   function filterInfo(info) {
     var out = {};
     Object.keys(info).forEach(function (key) {
@@ -371,9 +446,19 @@ applyStaticI18n();
     return out;
   }
 
-  // Guess a paper name ("Letter", "A4", …) from page dimensions in points.
-  // near() treats measurements within 6pt as equal, tolerating rounding.
+  /**
+   * Guess a paper name ("Letter", "A4", …) from page dimensions in points.
+   * @param {number} w - page width in points
+   * @param {number} h - page height in points
+   * @returns {string} paper name, or "" if no standard size matches
+   */
   function paperName(w, h) {
+    /**
+     * Treat measurements within 6pt as equal, tolerating rounding.
+     * @param {number} a - first measurement
+     * @param {number} b - second measurement
+     * @returns {boolean} true if |a - b| <= 6
+     */
     var near = function (a, b) { return Math.abs(a - b) <= 6; };
     if (near(w, 612) && near(h, 792)) return "Letter";
     if (near(w, 595) && near(h, 842)) return "A4";
@@ -388,14 +473,24 @@ applyStaticI18n();
      These functions turn plain data into the HTML strings that make up
      the report. Everything user-controlled passes through esc() first.
      ============================================================ */
-  // Make a simple {label, value} record; opts.mono/group are display hints.
+  /**
+   * Make a simple {label, value} record; opts.mono/group are display hints.
+   * @param {string} label - field label
+   * @param {*} value - field value (null/"" render as "not set")
+   * @param {Object} [opts] - {mono?: boolean, group?: string}
+   * @returns {Object} row record consumed by rowsHTML()/listOf()
+   */
   function row(label, value, opts) {
     opts = opts || {};
     return { label: label, value: value, mono: !!opts.mono, group: opts.group };
   }
 
-  // Turn a list of row() records into one big HTML definition-list string.
-  // Each row gets a hidden data-search attribute so the filter box can find it.
+  /**
+   * Turn a list of row() records into one big HTML definition-list string.
+   * Each row gets a hidden data-search attribute so the filter box can find it.
+   * @param {Array<Object>} list - row() records (null entries are skipped)
+   * @returns {string} <dl class="rows">…</dl> HTML; all values escaped via esc()
+   */
   function rowsHTML(list) {
     var html = "";
     list.forEach(function (r) {
@@ -424,18 +519,32 @@ applyStaticI18n();
     return '<dl class="rows">' + html + "</dl>";
   }
 
-  // rowsHTML, but first drop rows that have no value — used for "quick look" lists.
+  /**
+   * rowsHTML, but first drop rows that have no value — used for "quick look" lists.
+   * @param {Array<Object>} list - row() records
+   * @returns {string} HTML containing only valued rows (group headers kept)
+   */
   function listOf(list) {
     return rowsHTML(list.filter(function (r) { return r && (r.group || (r.value !== undefined && r.value !== null && r.value !== "")); }));
   }
 
-  // The "nothing here" placeholder box (icon + title + subtitle).
+  /**
+   * The "nothing here" placeholder box (icon + title + subtitle).
+   * @param {string} title - heading text
+   * @param {string} sub - supporting text
+   * @returns {string} HTML for an .empty placeholder
+   */
   function emptyState(title, sub) {
     return '<div class="empty">' + ICON.file + "<strong>" + esc(title) + "</strong><span>" + esc(sub) + "</span></div>";
   }
 
-  // One row of the "Metadata health" checklist.
-  // state is "ok" (green check), "warn" (amber), or "idle" (gray dash).
+  /**
+   * One row of the "Metadata health" checklist.
+   * @param {"ok"|"warn"|"idle"} state - ok = green check, warn = amber, idle = gray dash
+   * @param {string} label - check name
+   * @param {string} hint - explanation text
+   * @returns {string} <li class="check …"> HTML
+   */
   function checkRow(state, label, hint) {
     var icon = state === "ok" ? ICON.check : state === "warn" ? ICON.warn : ICON.dash;
     return '<li class="check ' + state + '">' +
@@ -481,6 +590,11 @@ applyStaticI18n();
   // --- Window-level drag & drop: dropping a file ANYWHERE on the page works ---
   var dragDepth = 0; // counts nested dragenter/dragleave so the overlay stays
                      // visible while moving between child elements
+  /**
+   * Whether a drag/drop event carries OS files (checks dataTransfer.types).
+   * @param {DragEvent} e - drag event
+   * @returns {boolean} true if the drag contains files
+   */
   function hasFiles(e) {
     var types = e.dataTransfer && e.dataTransfer.types;
     if (!types) return false;
@@ -514,8 +628,14 @@ applyStaticI18n();
   var passwordTries = 0;
   var passwordCancelled = false;
 
-  // The main pipeline: validate → hash → sniff header → parse with PDF.js →
-  // extract Info dict + XMP + page stats → build the report model → render.
+  /**
+   * The main pipeline: validate → hash → sniff header → parse with PDF.js →
+   * extract Info dict + XMP + page stats → build the report model → render.
+   * Sets `busy` while running; drives the loading/error/report views.
+   * @param {File} file - the PDF file chosen by the user
+   * Side effects: reads file bytes, fills `model`/`lastReport`, renders the report.
+   * Thrown/handled internally: PDF.js errors are mapped to friendly error screens.
+   */
   async function handleFile(file) {
     if (!file || busy) return; // ignore clicks while a file is already loading
 
@@ -564,8 +684,12 @@ applyStaticI18n();
         data: new Uint8Array(buf),
         isEvalSupported: false
       });
-      // If the PDF is password-protected, PDF.js calls this instead of failing.
-      // `reason`: 1 = NEED_PASSWORD, 2 = INCORRECT_PASSWORD.
+      /**
+       * PDF.js callback fired when a password is needed or was wrong.
+       * Shows our dialog, then calls `callback` with the password (or aborts).
+       * @param {Function} callback - pdf.js resume function; pass the password
+       * @param {number} reason - 1 = NEED_PASSWORD, 2 = INCORRECT_PASSWORD
+       */
       loadingTask.onPassword = function (callback, reason) {
         neededPassword = true;
         // 2 = INCORRECT_PASSWORD (1 = NEED_PASSWORD)
@@ -639,6 +763,12 @@ applyStaticI18n();
       // xmpFind() to look up a field by any of several possible names
       // (different producers name the same thing differently).
       var xmpFields = xmpElements(xmpRaw);
+      /**
+       * Look up an XMP field by any of several possible names — different
+       * producers name the same thing differently.
+       * @param {string[]} names - candidate element names, in priority order
+       * @returns {string} first matching value, or ""
+       */
       function xmpFind(names) {
         for (var k = 0; k < names.length; k++) {
           var hit = xmpFields.find(function (f) { return f.name === names[k]; });
@@ -810,6 +940,13 @@ applyStaticI18n();
     { id: "structure", label: t("tab.structure") }
   ];
 
+  /**
+   * Build all the HTML for the four report tabs (Overview, Document info,
+   * XMP, Structure) from the parsed model and inject it into the DOM.
+   * @param {Object} m - report model built by handleFile()
+   * Side effects: fills #fileName/#fileSub/#fileChips/#stats/#tabs/#panels
+   * and wires the copy-XML button; ends by calling setTab("overview").
+   */
   function renderReport(m) {
     var file = m.file;
 
@@ -1051,8 +1188,12 @@ applyStaticI18n();
     setTab(tabs[next].dataset.tab);
   });
 
-  // Show one tab's panel and hide the others; also update aria-selected
-  // and tabindex so keyboard/screen-reader users know where they are.
+  /**
+   * Show one tab's panel and hide the others; also update aria-selected
+   * and tabindex so keyboard/screen-reader users know where they are.
+   * @param {string} id - tab id: "overview" | "info" | "xmp" | "structure"
+   * Side effects: sets activeTab, toggles panel.hidden, re-applies the filter.
+   */
   function setTab(id) {
     activeTab = id;
     Array.prototype.forEach.call(tabsEl.querySelectorAll("[data-tab]"), function (btn) {
@@ -1066,7 +1207,11 @@ applyStaticI18n();
     applyFilter();
   }
 
-  // Live-filter the rows in the active tab by the search box text.
+  /**
+   * Live-filter the rows in the active tab by the search box text.
+   * Side effects: toggles row.hidden, opens disclosures containing matches,
+   * and shows/hides the "no matches" message.
+   */
   function applyFilter() {
     var q = searchInput.value.trim().toLowerCase();
     var panel = byId("panel-" + activeTab);
@@ -1098,7 +1243,12 @@ applyStaticI18n();
   /* ============================================================
      Copy + export
      ============================================================ */
-  // Copy text to the clipboard and confirm with a toast.
+  /**
+   * Copy text to the clipboard and confirm with a toast.
+   * @param {string} text - text to copy
+   * @param {string} [message] - toast message; defaults to "copied"
+   * Side effect: writes to navigator.clipboard; shows success/failure toast.
+   */
   async function copyText(text, message) {
     try {
       await navigator.clipboard.writeText(text);
@@ -1150,6 +1300,7 @@ applyStaticI18n();
     const langFull = langBtn.querySelector('.lang-full');
     const langCode = langBtn.querySelector('.lang-code');
     const curFile = location.pathname.split('/').pop() || 'index.html';
+    /** Sync the language button label with the current page's language file. */
     const markLang = () => {
       langItems.forEach(li => {
         const on = li.dataset.value === curFile;
@@ -1157,6 +1308,7 @@ applyStaticI18n();
         if (on) { langFull.textContent = li.dataset.full; langCode.textContent = li.dataset.code; }
       });
     };
+    /** Hide the language menu and reset aria-expanded on the button. */
     const closeLang = () => { langMenu.hidden = true; langBtn.setAttribute('aria-expanded', 'false'); };
     markLang();
     langBtn.addEventListener('click', e => {
@@ -1193,6 +1345,7 @@ applyStaticI18n();
   const contactStatus = document.getElementById('contactStatus');
   const cfSend = document.getElementById('cfSend');
 
+  /** Hide the contact dialog sheet. */
   function closeContact(){ if (contactSheet) contactSheet.hidden = true; }
   contactBtns.forEach(btn => btn.addEventListener('click', () => {
     if (!contactSheet) return;
@@ -1207,6 +1360,11 @@ applyStaticI18n();
   if (contactForm) contactForm.addEventListener('submit', async ev => {
     ev.preventDefault();
     if (cfSend.disabled) return;
+    /**
+     * Show a status message inside the contact form.
+     * @param {string} msg - status text
+     * @param {boolean} ok - true for success styling, false for error
+     */
     const status = (msg, ok) => {
       contactStatus.hidden = false;
       contactStatus.textContent = msg;
