@@ -2,7 +2,7 @@
  * Service worker — PDF Metadata Inspector PWA
  * Cache-first for allow-listed CDN assets, network-first for same-origin
  * files (cache used as the offline fallback).
- * Cache name: pdf-meta-v1. CDN hosts allowed: cdn.jsdelivr.net,
+ * Cache name: pdf-meta-v2. CDN hosts allowed: cdn.jsdelivr.net,
  * cdnjs.cloudflare.com, fonts.googleapis.com, fonts.gstatic.com.
  */
 // Service worker for PDF Metadata Inspector.
@@ -10,7 +10,7 @@
 // the page itself plus CDN-hosted libraries — is in the Cache API, so the
 // app keeps working with no internet connection.
 
-const CACHE = 'pdf-meta-v1';
+const CACHE = 'pdf-meta-v2';
 
 // Origins we treat as immutable CDN assets (versioned URLs, safe to cache
 // aggressively). Covers jsDelivr, cdnjs, and Google Fonts.
